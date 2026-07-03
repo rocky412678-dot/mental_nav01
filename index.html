@@ -28,6 +28,7 @@
             'fade-in': 'fadeIn 0.55s ease-out forwards',
             'fade-out': 'fadeOut 0.35s ease-in forwards',
             'gentle-float': 'gentleFloat 6s ease-in-out infinite',
+            'score-pop': 'scorePop 0.6s ease-out forwards',
           },
           keyframes: {
             fadeIn: {
@@ -41,6 +42,10 @@
             gentleFloat: {
               '0%, 100%': { transform: 'translateY(0)' },
               '50%': { transform: 'translateY(-6px)' },
+            },
+            scorePop: {
+              '0%': { opacity: '0', transform: 'scale(0.95)' },
+              '100%': { opacity: '1', transform: 'scale(1)' },
             },
           },
         },
@@ -65,11 +70,13 @@
     .breathing-ring {
       background: radial-gradient(circle, rgba(168, 197, 184, 0.25) 0%, transparent 70%);
     }
+    .frankl-message p + p {
+      margin-top: 1.25rem;
+    }
   </style>
 </head>
 <body class="font-sans text-warm-700 antialiased">
   <div class="min-h-dvh flex flex-col items-center justify-center px-4 py-8 sm:px-6">
-    <!-- Header -->
     <header class="w-full max-w-md mb-6 text-center animate-fade-in">
       <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-sage-100 mb-3 breathing-ring animate-gentle-float">
         <svg class="w-6 h-6 text-sage-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -80,7 +87,6 @@
       <p class="text-sm text-warm-600 mt-1 font-light">心の波風に寄り添う、静かな道しるべ</p>
     </header>
 
-    <!-- Main card -->
     <main class="w-full max-w-md">
       <div id="screen-container" class="relative">
         <article
@@ -89,8 +95,9 @@
           role="region"
           aria-live="polite"
         >
+          <div id="score-dashboard" class="hidden mb-6"></div>
           <div id="step-badge" class="inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-100/80 px-3 py-1 rounded-full mb-5"></div>
-          <p id="screen-message" class="font-serif text-base sm:text-lg leading-relaxed text-warm-800 mb-8 whitespace-pre-line"></p>
+          <div id="screen-message" class="font-serif text-base sm:text-lg leading-relaxed text-warm-800 mb-8 whitespace-pre-line"></div>
           <div id="choices-container" class="flex flex-col gap-3"></div>
           <div id="nav-container" class="mt-8 pt-6 border-t border-cream-200"></div>
         </article>
@@ -103,202 +110,106 @@
   </div>
 
   <script>
+    const STORAGE_KEY = 'nekkology_mental_muscle_score';
+
+    const FRANKL_MESSAGE = [
+      '刺激（外部からの出来事）と、反応（あなたの感情や行動）の間には、小さな『空間』があります。',
+      'このナビゲーションは、あなたの中にその『空間』を作り出すためのツールです。',
+      '次に外側の何かが、あなたの内側をざわつかせたとき――自動的に反応するのではなく、ほんの一瞬、立ち止まって一呼吸おいてください。',
+      'その呼吸によって生まれた『空間』の中で、古い思考の癖に身を任せるのではなく、あなた自身で『次の思考』を選び取ってください。',
+      'かつては無意識のうちに流されていた瞬間に、意図的に思考を選ぶこと。その小さな選択の中にこそ、あなたの本当の自由と、前向きな成長があります。',
+      'あなたの『根っ子』は、その空間で思考を選ぶたびに、力強く、深く張っていくのです。',
+    ];
+
     const SCREENS = {
       'Q1': {
-        step: '1:見る',
-        message: '今、どんな心の波風が立っていますか？',
+        step: 'ステップ 1',
+        message: '今日、あなたの心の一番重たい部分を占めているものは何ですか？',
         choices: [
-          { text: '怒り・イライラ', next: 'Q2-A' },
-          { text: '不安・プレッシャー', next: 'Q2-B' },
-          { text: '誰かとの衝突・すれ違い', next: 'Q2-C' },
-          { text: '悲しみ・孤独感', next: 'Q2-D' },
-          { text: '義務感・「ねばならない」の重圧', next: 'Q2-E' },
+          { text: '職場の人間関係や、経営・仕事のプレッシャー', next: 'Q2-A', points: 0 },
+          { text: '家族のこと（子育て、親の介護、夫婦関係）', next: 'Q2-B', points: 0 },
+          { text: '友人や周囲の人々との関わり、または他人の目', next: 'Q2-C', points: 0 },
+          { text: 'お金、健康、将来に対する漠然とした不安', next: 'Q2-D', points: 0 },
         ],
       },
       'Q2-A': {
-        step: '2:聞く(怒り)',
-        message: '【怒り】その奥で、どんな声が響いていますか？',
+        step: 'ステップ 2',
+        message: '具体的に、どのような状況ですか？',
         choices: [
-          { text: '分かってもらえない', next: 'Q3-A' },
-          { text: '見下された、軽んじられた', next: 'Q3-A' },
-          { text: '自分の領域（ペース）を侵された', next: 'Q3-A' },
-        ],
-      },
-      'Q3-A': {
-        step: '3:感じる(怒り)',
-        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
-        choices: [
-          { text: '胸の奥・心臓のざわつき', next: 'Q4-A' },
-          { text: 'お腹やみぞおちの重さ', next: 'Q4-A' },
-          { text: '頭・肩・首の力みや熱', next: 'Q4-A' },
-          { text: '喉の詰まり・息苦しさ', next: 'Q4-A' },
-        ],
-      },
-      'Q4-A': {
-        step: '4:止まる(怒り)',
-        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
-        choices: [
-          { text: '少し落ち着いた（次へ）', next: 'Q5-A' },
-        ],
-        isBreathing: true,
-      },
-      'Q5-A': {
-        step: '5:選ぶ(怒り)',
-        message: '落ち着きましたね。【怒りから光へ】本来の願いから、今何を選びますか？',
-        choices: [
-          { text: '「こうしてほしかった」と静かに伝える', next: 'End' },
-          { text: '刺激から離れるため、一度その場を離れる', next: 'End' },
-          { text: '相手の背景や事情を少しだけ想像してみる', next: 'End' },
+          { text: '社員や同僚が期待通りに動いてくれず、もどかしい', next: 'Q3', points: 0 },
+          { text: '事業承継のプレッシャーや、親（または後継者）とのビジョンのズレを感じている', next: 'Q3', points: 0 },
+          { text: '新しい環境や見知らぬ課題を前に、うまくやれるか自信がない', next: 'Q3', points: 0 },
         ],
       },
       'Q2-B': {
-        step: '2:聞く(不安)',
-        message: '【不安】その奥で、どんな声が響いていますか？',
+        step: 'ステップ 2',
+        message: '具体的に、どのような状況ですか？',
         choices: [
-          { text: '期待に応えられないかもしれない', next: 'Q3-B' },
-          { text: '先が見えず、コントロールできない', next: 'Q3-B' },
-          { text: '自分一人で全て背負っている', next: 'Q3-B' },
-        ],
-      },
-      'Q3-B': {
-        step: '3:感じる(不安)',
-        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
-        choices: [
-          { text: '胸の奥・心臓のざわつき', next: 'Q4-B' },
-          { text: 'お腹やみぞおちの重さ', next: 'Q4-B' },
-          { text: '頭・肩・首の力みや熱', next: 'Q4-B' },
-          { text: '喉の詰まり・息苦しさ', next: 'Q4-B' },
-        ],
-      },
-      'Q4-B': {
-        step: '4:止まる(不安)',
-        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
-        choices: [
-          { text: '少し落ち着いた（次へ）', next: 'Q5-B' },
-        ],
-        isBreathing: true,
-      },
-      'Q5-B': {
-        step: '5:選ぶ(不安)',
-        message: '落ち着きましたね。【不安から光へ】本来の願いから、今何を選びますか？',
-        choices: [
-          { text: '大きな問題は脇に置き、今できる「小さな1歩」だけをやる', next: 'End' },
-          { text: '強がらず、「少し助けてほしい」と声を出す', next: 'End' },
-          { text: '「どうなっても大丈夫」と一旦受け入れる', next: 'End' },
+          { text: '子どもの態度や将来が気になり、つい口を出したくなってしまう', next: 'Q3', points: 0 },
+          { text: '親の介護で自分の時間や体力が奪われ、限界を感じている', next: 'Q3', points: 0 },
+          { text: '配偶者やパートナーに、自分の本当の気持ちを分かってもらえない', next: 'Q3', points: 0 },
         ],
       },
       'Q2-C': {
-        step: '2:聞く(衝突)',
-        message: '【衝突】相手の言葉の裏にある「本当の理由」は何だと思いますか？',
+        step: 'ステップ 2',
+        message: '具体的に、どのような状況ですか？',
         choices: [
-          { text: '相手も自分の正しさを認められたい', next: 'Q3-C' },
-          { text: '相手も変化や未来が不安なのかも', next: 'Q3-C' },
-          { text: '過去のしこり（わだかまり）が反応している', next: 'Q3-C' },
-        ],
-      },
-      'Q3-C': {
-        step: '3:感じる(衝突)',
-        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
-        choices: [
-          { text: '胸の奥・心臓のざわつき', next: 'Q4-C' },
-          { text: 'お腹やみぞおちの重さ', next: 'Q4-C' },
-          { text: '頭・肩・首の力みや熱', next: 'Q4-C' },
-          { text: '喉の詰まり・息苦しさ', next: 'Q4-C' },
-        ],
-      },
-      'Q4-C': {
-        step: '4:止まる(衝突)',
-        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
-        choices: [
-          { text: '少し落ち着いた（次へ）', next: 'Q5-C' },
-        ],
-        isBreathing: true,
-      },
-      'Q5-C': {
-        step: '5:選ぶ(衝突)',
-        message: '落ち着きましたね。【衝突から光へ】本来の願いから、今何を選びますか？',
-        choices: [
-          { text: '「あなたの言い分も分かる」と先に言う', next: 'End' },
-          { text: '勝ち負け（正しさの競争）の土俵から降りる', next: 'End' },
-          { text: '相手の中にある「恐れ」や「寂しさ」を想像する', next: 'End' },
+          { text: '相手の何気ない一言に傷ついたり、腹が立っている', next: 'Q3', points: 0 },
+          { text: 'SNSなどで他人の活躍や幸せそうな姿を見て、自分だけが取り残されている気がする', next: 'Q3', points: 0 },
+          { text: '周囲からの評価や、「どう思われているか」が過剰に気になってしまう', next: 'Q3', points: 0 },
         ],
       },
       'Q2-D': {
-        step: '2:聞く(悲しみ)',
-        message: '【悲しみ】その奥で、どんな声が響いていますか？',
+        step: 'ステップ 2',
+        message: '具体的に、どのような状況ですか？',
         choices: [
-          { text: '誰にも本当の苦労を分かってもらえない', next: 'Q3-D' },
-          { text: '自分の人生を生きていない感覚がある', next: 'Q3-D' },
-          { text: '過去の選択への後悔がある', next: 'Q3-D' },
+          { text: '資金繰りや生活費など、経済的な不安が頭から離れない', next: 'Q3', points: 0 },
+          { text: 'リタイア後の人生や、自分の存在価値（生きがい）が見えなくて苦しい', next: 'Q3', points: 0 },
+          { text: '体力の衰えや健康問題に直面し、どうしようもない焦りを感じている', next: 'Q3', points: 0 },
         ],
       },
-      'Q3-D': {
-        step: '3:感じる(悲しみ)',
-        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
+      'Q3': {
+        step: 'ステップ 3',
+        message: 'そのことを考えるとき、あなたの胸の奥から聞こえてくる『声』はどれに近いですか？',
         choices: [
-          { text: '胸の奥・心臓のざわつき', next: 'Q4-D' },
-          { text: 'お腹やみぞおちの重さ', next: 'Q4-D' },
-          { text: '頭・肩・首の力みや熱', next: 'Q4-D' },
-          { text: '喉の詰まり・息苦しさ', next: 'Q4-D' },
+          { text: '「なんで私ばっかり、こんな目に…」（不公平感・怒り）', next: 'Q4', points: 0 },
+          { text: '「このままじゃダメになる、どうしよう…」（恐れ・パニック）', next: 'Q4', points: 0 },
+          { text: '「結局、私が我慢すれば丸く収まるんだ…」（無力感・諦め）', next: 'Q4', points: 0 },
+          { text: '「『もっと頑張らなきゃ』という焦りばかりで苦しい…」（自己嫌悪・過剰適応）', next: 'Q4', points: 0 },
         ],
       },
-      'Q4-D': {
-        step: '4:止まる(悲しみ)',
-        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
+      'Q4': {
+        step: 'ステップ 4',
+        message: 'もし今、立ち止まらずに「自動的に」反応するとしたら、どうしてしまいそうですか？',
         choices: [
-          { text: '少し落ち着いた（次へ）', next: 'Q5-D' },
+          { text: '相手を責めたり、イライラした感情をそのまま態度に出してしまう', next: 'Q5', points: 1 },
+          { text: '波風を立てないよう、自分の感情にきつく蓋をして我慢する', next: 'Q5', points: 1 },
+          { text: 'スマホを無目的にながめたり、暴飲暴食して、一時的に感情を麻痺させる', next: 'Q5', points: 1 },
+          { text: '「自分がすべて背負えばいいんだ」と、さらに無理をして世話を焼きすぎる', next: 'Q5', points: 1 },
         ],
+      },
+      'Q5': {
+        step: 'ステップ 5',
+        message: '（深呼吸）…ざわつく心の奥底には、傷ついている小さな自分がいます。その子は本当は、どうなることを一番望んでいますか？',
         isBreathing: true,
-      },
-      'Q5-D': {
-        step: '5:選ぶ(悲しみ)',
-        message: '落ち着きましたね。【悲しみから光へ】本来の願いから、今何を選びますか？',
         choices: [
-          { text: '必死に頑張ってきた自分自身を、ただ労う', next: 'End' },
-          { text: '好きな温かい飲み物を飲み、自分を大切にする', next: 'End' },
-          { text: '解決は求まず、誰かにただ話を聴いてもらう', next: 'End' },
+          { text: '本当は、相手と信頼し合い、分かり合って安心したい', next: 'Q6', points: 3 },
+          { text: '本当は、自分の頑張りを認めてもらい、誰かの役に立ちたい', next: 'Q6', points: 3 },
+          { text: '本当は、コントロールできないものを手放し、ただ心穏やかに過ごしたい', next: 'Q6', points: 3 },
         ],
       },
-      'Q2-E': {
-        step: '2:聞く(義務感)',
-        message: '【義務】その奥で、どんな声が響いていますか？',
+      'Q6': {
+        step: 'ステップ 6',
+        message: '今、その『空間』の中で、あなたが意図的に選び取れる『前向きな思考』はどれですか？',
         choices: [
-          { text: '逃げ出してはいけない', next: 'Q3-E' },
-          { text: '休むこと、手放すことは許されない', next: 'Q3-E' },
-          { text: '役割を果たさなければ自分に価値がない', next: 'Q3-E' },
+          { text: '「過去や他人は変えられない。でも、自分の『受け止め方』は今この瞬間に変えられる」', next: 'Result', points: 5 },
+          { text: '「この苦しい出来事は、私の器を広げ、魂を成長させるための『心の筋トレ』である」', next: 'Result', points: 5 },
+          { text: '「今は完璧でなくてもいい。焦らず、目の前の自分がコントロールできる小さな一歩に集中しよう」', next: 'Result', points: 5 },
         ],
       },
-      'Q3-E': {
-        step: '3:感じる(義務感)',
-        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
-        choices: [
-          { text: '胸の奥・心臓のざわつき', next: 'Q4-E' },
-          { text: 'お腹やみぞおちの重さ', next: 'Q4-E' },
-          { text: '頭・肩・首の力みや熱', next: 'Q4-E' },
-          { text: '喉の詰まり・息苦しさ', next: 'Q4-E' },
-        ],
-      },
-      'Q4-E': {
-        step: '4:止まる(義務感)',
-        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
-        choices: [
-          { text: '少し落ち着いた（次へ）', next: 'Q5-E' },
-        ],
-        isBreathing: true,
-      },
-      'Q5-E': {
-        step: '5:選ぶ(義務感)',
-        message: '落ち着きましたね。【義務感から光へ】本来の願いから、今何を選びますか？',
-        choices: [
-          { text: '「今日はここまで」と明確な境界線を引く', next: 'End' },
-          { text: '頑張る自分へ、小さなご褒美を一つ許す', next: 'End' },
-          { text: '「ねばならない」を「やりたい」に変換できないか探す', next: 'End' },
-        ],
-      },
-      'End': {
-        step: '6:完了',
-        message: '素晴らしい選択です。あなたの「光根っ子」が、あなた自身と周りの世界を明るく照らします。アプリを閉じて、日常に戻りましょう。',
-        isEnd: true,
+      'Result': {
+        step: '完了',
+        isResult: true,
         choices: [],
       },
     };
@@ -314,13 +225,41 @@
     const START_SCREEN = 'Q1';
     let currentScreenId = START_SCREEN;
     let history = [];
+    let sessionPoints = 0;
+    let resultTotalScore = 0;
     let isTransitioning = false;
 
     const screenCard = document.getElementById('screen-card');
+    const scoreDashboard = document.getElementById('score-dashboard');
     const stepBadge = document.getElementById('step-badge');
     const screenMessage = document.getElementById('screen-message');
     const choicesContainer = document.getElementById('choices-container');
     const navContainer = document.getElementById('nav-container');
+
+    function getTotalScore() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      const parsed = parseInt(stored, 10);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    }
+
+    function setTotalScore(value) {
+      localStorage.setItem(STORAGE_KEY, String(Math.max(0, value)));
+    }
+
+    function renderScoreDashboard() {
+      scoreDashboard.innerHTML = `
+        <div class="rounded-2xl bg-gradient-to-br from-sage-50 to-lavender-50 border border-sage-200/60 px-5 py-4 animate-score-pop">
+          <p class="text-xs font-medium tracking-wide text-sage-500 mb-1">累計 心の筋力スコア</p>
+          <p class="font-serif text-3xl font-medium text-warm-800 tabular-nums">${getTotalScore()}<span class="text-base font-sans font-normal text-warm-600 ml-1">ポイント</span></p>
+        </div>
+      `;
+      scoreDashboard.classList.remove('hidden');
+    }
+
+    function hideScoreDashboard() {
+      scoreDashboard.classList.add('hidden');
+      scoreDashboard.innerHTML = '';
+    }
 
     function renderScreen(screenId, animate = true) {
       const screen = SCREENS[screenId];
@@ -329,24 +268,42 @@
       const applyContent = () => {
         currentScreenId = screenId;
 
+        if (screenId === START_SCREEN) {
+          renderScoreDashboard();
+        } else {
+          hideScoreDashboard();
+        }
+
         stepBadge.textContent = screen.step;
-        stepBadge.className = screen.isEnd
+        stepBadge.className = screen.isResult
           ? 'inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-200/60 px-3 py-1 rounded-full mb-5'
           : 'inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-100/80 px-3 py-1 rounded-full mb-5';
 
-        if (screen.isBreathing) {
+        if (screen.isResult) {
           screenMessage.innerHTML = `
-            <span class="block text-center mb-4">
-              <span class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-sage-100 text-sage-400 text-2xl" aria-hidden="true">◎</span>
-            </span>
-            <span class="block text-center text-warm-700 leading-loose">${escapeHtml(screen.message)}</span>
+            <div class="text-center mb-8">
+              <span class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-sage-100 to-lavender-100 text-sage-500 text-3xl mb-5" aria-hidden="true">✦</span>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-8">
+                <div class="rounded-2xl bg-sage-50 border border-sage-200/50 px-5 py-4">
+                  <p class="text-xs text-sage-500 mb-1">今回の獲得スコア</p>
+                  <p class="font-serif text-2xl text-warm-800 tabular-nums">${sessionPoints}<span class="text-sm font-sans text-warm-600 ml-1">ポイント</span></p>
+                </div>
+                <div class="rounded-2xl bg-lavender-50 border border-lavender-200/50 px-5 py-4">
+                  <p class="text-xs text-lavender-300 mb-1">累計スコア</p>
+                  <p class="font-serif text-2xl text-warm-800 tabular-nums">${resultTotalScore}<span class="text-sm font-sans text-warm-600 ml-1">ポイント</span></p>
+                </div>
+              </div>
+            </div>
+            <div class="frankl-message font-serif text-sm sm:text-base text-warm-700 leading-loose sm:leading-loose">
+              ${FRANKL_MESSAGE.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')}
+            </div>
           `;
-        } else if (screen.isEnd) {
+        } else if (screen.isBreathing) {
           screenMessage.innerHTML = `
             <span class="block text-center mb-4">
-              <span class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-sage-100 to-lavender-100 text-sage-500 text-3xl" aria-hidden="true">✦</span>
+              <span class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-sage-100 text-sage-400 text-2xl animate-gentle-float" aria-hidden="true">◎</span>
             </span>
-            <span class="block text-center text-warm-800 leading-loose">${escapeHtml(screen.message)}</span>
+            <span class="block text-warm-800 leading-relaxed">${escapeHtml(screen.message)}</span>
           `;
         } else {
           screenMessage.textContent = screen.message;
@@ -358,15 +315,15 @@
           btn.type = 'button';
           btn.className = `choice-btn w-full text-left px-5 py-4 rounded-2xl border font-normal text-sm sm:text-base leading-relaxed ${CHOICE_COLORS[index % CHOICE_COLORS.length]}`;
           btn.textContent = choice.text;
-          btn.addEventListener('click', () => navigateTo(choice.next));
+          btn.addEventListener('click', () => navigateTo(choice.next, choice.points));
           choicesContainer.appendChild(btn);
         });
 
         navContainer.innerHTML = '';
-        if (screen.isEnd) {
+        if (screen.isResult) {
           const restartBtn = document.createElement('button');
           restartBtn.type = 'button';
-          restartBtn.className = 'w-full py-3 rounded-2xl text-sm font-medium text-sage-500 hover:text-sage-600 hover:bg-sage-50 transition-colors';
+          restartBtn.className = 'w-full py-3.5 rounded-2xl text-sm font-medium text-sage-600 bg-sage-50 hover:bg-sage-100 border border-sage-200/60 transition-colors';
           restartBtn.textContent = '最初からやり直す';
           restartBtn.addEventListener('click', startOver);
           navContainer.appendChild(restartBtn);
@@ -399,10 +356,19 @@
       }
     }
 
-    function navigateTo(nextId) {
+    function navigateTo(nextId, points = 0) {
       if (isTransitioning || !SCREENS[nextId]) return;
       isTransitioning = true;
-      history.push(currentScreenId);
+
+      sessionPoints += points;
+      history.push({ screenId: currentScreenId, points });
+
+      if (nextId === 'Result') {
+        const newTotal = getTotalScore() + sessionPoints;
+        setTotalScore(newTotal);
+        resultTotalScore = newTotal;
+      }
+
       renderScreen(nextId);
       setTimeout(() => { isTransitioning = false; }, 600);
     }
@@ -410,16 +376,23 @@
     function goBack() {
       if (isTransitioning || history.length === 0) return;
       isTransitioning = true;
-      const prevId = history.pop();
-      renderScreen(prevId);
+
+      const last = history.pop();
+      sessionPoints -= last.points;
+      renderScreen(last.screenId);
+
       setTimeout(() => { isTransitioning = false; }, 600);
     }
 
     function startOver() {
       if (isTransitioning) return;
       isTransitioning = true;
+
       history = [];
+      sessionPoints = 0;
+      resultTotalScore = 0;
       renderScreen(START_SCREEN);
+
       setTimeout(() => { isTransitioning = false; }, 600);
     }
 
