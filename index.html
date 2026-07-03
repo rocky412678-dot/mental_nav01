@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>根っ子学ナビゲーション</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600&family=Noto+Serif+JP:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'sans-serif'],
+            serif: ['"Noto Serif JP"', 'serif'],
+          },
+          colors: {
+            cream: { 50: '#FDFAF6', 100: '#F8F2EA', 200: '#F0E6D8' },
+            sage: { 100: '#E4EDE8', 200: '#C8DDD2', 300: '#A8C5B8', 400: '#8BAF9A', 500: '#6E9A7E' },
+            mist: { 100: '#E8EEF4', 200: '#D4DEE8', 300: '#B8C9D9' },
+            lavender: { 100: '#EDE8F4', 200: '#D9CEE8', 300: '#C5B8D9' },
+            peach: { 100: '#F5EBE3', 200: '#E8D4C8', 300: '#D9BFB0' },
+            warm: { 600: '#5C5A56', 700: '#4A4844', 800: '#3A3835' },
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.55s ease-out forwards',
+            'fade-out': 'fadeOut 0.35s ease-in forwards',
+            'gentle-float': 'gentleFloat 6s ease-in-out infinite',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0', transform: 'translateY(12px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            fadeOut: {
+              '0%': { opacity: '1', transform: 'translateY(0)' },
+              '100%': { opacity: '0', transform: 'translateY(-8px)' },
+            },
+            gentleFloat: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-6px)' },
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background: linear-gradient(165deg, #FDFAF6 0%, #EEF3F7 45%, #EDE8F4 100%);
+      min-height: 100dvh;
+    }
+    .choice-btn {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .choice-btn:active {
+      transform: scale(0.98);
+    }
+    .choice-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(90, 110, 100, 0.12);
+    }
+    .breathing-ring {
+      background: radial-gradient(circle, rgba(168, 197, 184, 0.25) 0%, transparent 70%);
+    }
+  </style>
+</head>
+<body class="font-sans text-warm-700 antialiased">
+  <div class="min-h-dvh flex flex-col items-center justify-center px-4 py-8 sm:px-6">
+    <!-- Header -->
+    <header class="w-full max-w-md mb-6 text-center animate-fade-in">
+      <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-sage-100 mb-3 breathing-ring animate-gentle-float">
+        <svg class="w-6 h-6 text-sage-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+      </div>
+      <h1 class="font-serif text-xl sm:text-2xl font-medium text-warm-800 tracking-wide">根っ子学ナビゲーション</h1>
+      <p class="text-sm text-warm-600 mt-1 font-light">心の波風に寄り添う、静かな道しるべ</p>
+    </header>
+
+    <!-- Main card -->
+    <main class="w-full max-w-md">
+      <div id="screen-container" class="relative">
+        <article
+          id="screen-card"
+          class="bg-white/80 backdrop-blur-sm rounded-3xl shadow-lg shadow-sage-200/40 border border-white/60 px-6 py-8 sm:px-8 sm:py-10"
+          role="region"
+          aria-live="polite"
+        >
+          <div id="step-badge" class="inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-100/80 px-3 py-1 rounded-full mb-5"></div>
+          <p id="screen-message" class="font-serif text-base sm:text-lg leading-relaxed text-warm-800 mb-8 whitespace-pre-line"></p>
+          <div id="choices-container" class="flex flex-col gap-3"></div>
+          <div id="nav-container" class="mt-8 pt-6 border-t border-cream-200"></div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="mt-8 text-center text-xs text-warm-600/70 font-light">
+      <p>すべての操作はこの端末内で完結します</p>
+    </footer>
+  </div>
+
+  <script>
+    const SCREENS = {
+      'Q1': {
+        step: '1:見る',
+        message: '今、どんな心の波風が立っていますか？',
+        choices: [
+          { text: '怒り・イライラ', next: 'Q2-A' },
+          { text: '不安・プレッシャー', next: 'Q2-B' },
+          { text: '誰かとの衝突・すれ違い', next: 'Q2-C' },
+          { text: '悲しみ・孤独感', next: 'Q2-D' },
+          { text: '義務感・「ねばならない」の重圧', next: 'Q2-E' },
+        ],
+      },
+      'Q2-A': {
+        step: '2:聞く(怒り)',
+        message: '【怒り】その奥で、どんな声が響いていますか？',
+        choices: [
+          { text: '分かってもらえない', next: 'Q3-A' },
+          { text: '見下された、軽んじられた', next: 'Q3-A' },
+          { text: '自分の領域（ペース）を侵された', next: 'Q3-A' },
+        ],
+      },
+      'Q3-A': {
+        step: '3:感じる(怒り)',
+        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
+        choices: [
+          { text: '胸の奥・心臓のざわつき', next: 'Q4-A' },
+          { text: 'お腹やみぞおちの重さ', next: 'Q4-A' },
+          { text: '頭・肩・首の力みや熱', next: 'Q4-A' },
+          { text: '喉の詰まり・息苦しさ', next: 'Q4-A' },
+        ],
+      },
+      'Q4-A': {
+        step: '4:止まる(怒り)',
+        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
+        choices: [
+          { text: '少し落ち着いた（次へ）', next: 'Q5-A' },
+        ],
+        isBreathing: true,
+      },
+      'Q5-A': {
+        step: '5:選ぶ(怒り)',
+        message: '落ち着きましたね。【怒りから光へ】本来の願いから、今何を選びますか？',
+        choices: [
+          { text: '「こうしてほしかった」と静かに伝える', next: 'End' },
+          { text: '刺激から離れるため、一度その場を離れる', next: 'End' },
+          { text: '相手の背景や事情を少しだけ想像してみる', next: 'End' },
+        ],
+      },
+      'Q2-B': {
+        step: '2:聞く(不安)',
+        message: '【不安】その奥で、どんな声が響いていますか？',
+        choices: [
+          { text: '期待に応えられないかもしれない', next: 'Q3-B' },
+          { text: '先が見えず、コントロールできない', next: 'Q3-B' },
+          { text: '自分一人で全て背負っている', next: 'Q3-B' },
+        ],
+      },
+      'Q3-B': {
+        step: '3:感じる(不安)',
+        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
+        choices: [
+          { text: '胸の奥・心臓のざわつき', next: 'Q4-B' },
+          { text: 'お腹やみぞおちの重さ', next: 'Q4-B' },
+          { text: '頭・肩・首の力みや熱', next: 'Q4-B' },
+          { text: '喉の詰まり・息苦しさ', next: 'Q4-B' },
+        ],
+      },
+      'Q4-B': {
+        step: '4:止まる(不安)',
+        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
+        choices: [
+          { text: '少し落ち着いた（次へ）', next: 'Q5-B' },
+        ],
+        isBreathing: true,
+      },
+      'Q5-B': {
+        step: '5:選ぶ(不安)',
+        message: '落ち着きましたね。【不安から光へ】本来の願いから、今何を選びますか？',
+        choices: [
+          { text: '大きな問題は脇に置き、今できる「小さな1歩」だけをやる', next: 'End' },
+          { text: '強がらず、「少し助けてほしい」と声を出す', next: 'End' },
+          { text: '「どうなっても大丈夫」と一旦受け入れる', next: 'End' },
+        ],
+      },
+      'Q2-C': {
+        step: '2:聞く(衝突)',
+        message: '【衝突】相手の言葉の裏にある「本当の理由」は何だと思いますか？',
+        choices: [
+          { text: '相手も自分の正しさを認められたい', next: 'Q3-C' },
+          { text: '相手も変化や未来が不安なのかも', next: 'Q3-C' },
+          { text: '過去のしこり（わだかまり）が反応している', next: 'Q3-C' },
+        ],
+      },
+      'Q3-C': {
+        step: '3:感じる(衝突)',
+        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
+        choices: [
+          { text: '胸の奥・心臓のざわつき', next: 'Q4-C' },
+          { text: 'お腹やみぞおちの重さ', next: 'Q4-C' },
+          { text: '頭・肩・首の力みや熱', next: 'Q4-C' },
+          { text: '喉の詰まり・息苦しさ', next: 'Q4-C' },
+        ],
+      },
+      'Q4-C': {
+        step: '4:止まる(衝突)',
+        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
+        choices: [
+          { text: '少し落ち着いた（次へ）', next: 'Q5-C' },
+        ],
+        isBreathing: true,
+      },
+      'Q5-C': {
+        step: '5:選ぶ(衝突)',
+        message: '落ち着きましたね。【衝突から光へ】本来の願いから、今何を選びますか？',
+        choices: [
+          { text: '「あなたの言い分も分かる」と先に言う', next: 'End' },
+          { text: '勝ち負け（正しさの競争）の土俵から降りる', next: 'End' },
+          { text: '相手の中にある「恐れ」や「寂しさ」を想像する', next: 'End' },
+        ],
+      },
+      'Q2-D': {
+        step: '2:聞く(悲しみ)',
+        message: '【悲しみ】その奥で、どんな声が響いていますか？',
+        choices: [
+          { text: '誰にも本当の苦労を分かってもらえない', next: 'Q3-D' },
+          { text: '自分の人生を生きていない感覚がある', next: 'Q3-D' },
+          { text: '過去の選択への後悔がある', next: 'Q3-D' },
+        ],
+      },
+      'Q3-D': {
+        step: '3:感じる(悲しみ)',
+        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
+        choices: [
+          { text: '胸の奥・心臓のざわつき', next: 'Q4-D' },
+          { text: 'お腹やみぞおちの重さ', next: 'Q4-D' },
+          { text: '頭・肩・首の力みや熱', next: 'Q4-D' },
+          { text: '喉の詰まり・息苦しさ', next: 'Q4-D' },
+        ],
+      },
+      'Q4-D': {
+        step: '4:止まる(悲しみ)',
+        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
+        choices: [
+          { text: '少し落ち着いた（次へ）', next: 'Q5-D' },
+        ],
+        isBreathing: true,
+      },
+      'Q5-D': {
+        step: '5:選ぶ(悲しみ)',
+        message: '落ち着きましたね。【悲しみから光へ】本来の願いから、今何を選びますか？',
+        choices: [
+          { text: '必死に頑張ってきた自分自身を、ただ労う', next: 'End' },
+          { text: '好きな温かい飲み物を飲み、自分を大切にする', next: 'End' },
+          { text: '解決は求まず、誰かにただ話を聴いてもらう', next: 'End' },
+        ],
+      },
+      'Q2-E': {
+        step: '2:聞く(義務感)',
+        message: '【義務】その奥で、どんな声が響いていますか？',
+        choices: [
+          { text: '逃げ出してはいけない', next: 'Q3-E' },
+          { text: '休むこと、手放すことは許されない', next: 'Q3-E' },
+          { text: '役割を果たさなければ自分に価値がない', next: 'Q3-E' },
+        ],
+      },
+      'Q3-E': {
+        step: '3:感じる(義務感)',
+        message: '今、その感覚を体のどのあたりで一番強く感じますか？',
+        choices: [
+          { text: '胸の奥・心臓のざわつき', next: 'Q4-E' },
+          { text: 'お腹やみぞおちの重さ', next: 'Q4-E' },
+          { text: '頭・肩・首の力みや熱', next: 'Q4-E' },
+          { text: '喉の詰まり・息苦しさ', next: 'Q4-E' },
+        ],
+      },
+      'Q4-E': {
+        step: '4:止まる(義務感)',
+        message: '選んだ場所に手を当てて、3回ゆっくり息を吐きましょう。それは「影根っ子」が、あなたや大切なものを守ろうとして過剰に反応しているだけです。ただ、その感覚を眺めてみてください。',
+        choices: [
+          { text: '少し落ち着いた（次へ）', next: 'Q5-E' },
+        ],
+        isBreathing: true,
+      },
+      'Q5-E': {
+        step: '5:選ぶ(義務感)',
+        message: '落ち着きましたね。【義務感から光へ】本来の願いから、今何を選びますか？',
+        choices: [
+          { text: '「今日はここまで」と明確な境界線を引く', next: 'End' },
+          { text: '頑張る自分へ、小さなご褒美を一つ許す', next: 'End' },
+          { text: '「ねばならない」を「やりたい」に変換できないか探す', next: 'End' },
+        ],
+      },
+      'End': {
+        step: '6:完了',
+        message: '素晴らしい選択です。あなたの「光根っ子」が、あなた自身と周りの世界を明るく照らします。アプリを閉じて、日常に戻りましょう。',
+        isEnd: true,
+        choices: [],
+      },
+    };
+
+    const CHOICE_COLORS = [
+      'bg-sage-100 hover:bg-sage-200 text-warm-800 border-sage-200',
+      'bg-lavender-100 hover:bg-lavender-200 text-warm-800 border-lavender-200',
+      'bg-mist-100 hover:bg-mist-200 text-warm-800 border-mist-200',
+      'bg-peach-100 hover:bg-peach-200 text-warm-800 border-peach-200',
+      'bg-cream-100 hover:bg-cream-200 text-warm-800 border-cream-200',
+    ];
+
+    const START_SCREEN = 'Q1';
+    let currentScreenId = START_SCREEN;
+    let history = [];
+    let isTransitioning = false;
+
+    const screenCard = document.getElementById('screen-card');
+    const stepBadge = document.getElementById('step-badge');
+    const screenMessage = document.getElementById('screen-message');
+    const choicesContainer = document.getElementById('choices-container');
+    const navContainer = document.getElementById('nav-container');
+
+    function renderScreen(screenId, animate = true) {
+      const screen = SCREENS[screenId];
+      if (!screen) return;
+
+      const applyContent = () => {
+        currentScreenId = screenId;
+
+        stepBadge.textContent = screen.step;
+        stepBadge.className = screen.isEnd
+          ? 'inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-200/60 px-3 py-1 rounded-full mb-5'
+          : 'inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-100/80 px-3 py-1 rounded-full mb-5';
+
+        if (screen.isBreathing) {
+          screenMessage.innerHTML = `
+            <span class="block text-center mb-4">
+              <span class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-sage-100 text-sage-400 text-2xl" aria-hidden="true">◎</span>
+            </span>
+            <span class="block text-center text-warm-700 leading-loose">${escapeHtml(screen.message)}</span>
+          `;
+        } else if (screen.isEnd) {
+          screenMessage.innerHTML = `
+            <span class="block text-center mb-4">
+              <span class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-sage-100 to-lavender-100 text-sage-500 text-3xl" aria-hidden="true">✦</span>
+            </span>
+            <span class="block text-center text-warm-800 leading-loose">${escapeHtml(screen.message)}</span>
+          `;
+        } else {
+          screenMessage.textContent = screen.message;
+        }
+
+        choicesContainer.innerHTML = '';
+        screen.choices.forEach((choice, index) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `choice-btn w-full text-left px-5 py-4 rounded-2xl border font-normal text-sm sm:text-base leading-relaxed ${CHOICE_COLORS[index % CHOICE_COLORS.length]}`;
+          btn.textContent = choice.text;
+          btn.addEventListener('click', () => navigateTo(choice.next));
+          choicesContainer.appendChild(btn);
+        });
+
+        navContainer.innerHTML = '';
+        if (screen.isEnd) {
+          const restartBtn = document.createElement('button');
+          restartBtn.type = 'button';
+          restartBtn.className = 'w-full py-3 rounded-2xl text-sm font-medium text-sage-500 hover:text-sage-600 hover:bg-sage-50 transition-colors';
+          restartBtn.textContent = '最初からやり直す';
+          restartBtn.addEventListener('click', startOver);
+          navContainer.appendChild(restartBtn);
+        } else if (history.length > 0) {
+          const backBtn = document.createElement('button');
+          backBtn.type = 'button';
+          backBtn.className = 'inline-flex items-center gap-1.5 text-sm text-warm-600 hover:text-sage-500 transition-colors py-2';
+          backBtn.innerHTML = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+            </svg>
+            戻る
+          `;
+          backBtn.addEventListener('click', goBack);
+          navContainer.appendChild(backBtn);
+        }
+
+        if (animate) {
+          screenCard.classList.remove('animate-fade-out');
+          screenCard.classList.add('animate-fade-in');
+        }
+      };
+
+      if (animate) {
+        screenCard.classList.remove('animate-fade-in');
+        screenCard.classList.add('animate-fade-out');
+        setTimeout(applyContent, 320);
+      } else {
+        applyContent();
+      }
+    }
+
+    function navigateTo(nextId) {
+      if (isTransitioning || !SCREENS[nextId]) return;
+      isTransitioning = true;
+      history.push(currentScreenId);
+      renderScreen(nextId);
+      setTimeout(() => { isTransitioning = false; }, 600);
+    }
+
+    function goBack() {
+      if (isTransitioning || history.length === 0) return;
+      isTransitioning = true;
+      const prevId = history.pop();
+      renderScreen(prevId);
+      setTimeout(() => { isTransitioning = false; }, 600);
+    }
+
+    function startOver() {
+      if (isTransitioning) return;
+      isTransitioning = true;
+      history = [];
+      renderScreen(START_SCREEN);
+      setTimeout(() => { isTransitioning = false; }, 600);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    renderScreen(START_SCREEN, false);
+  </script>
+</body>
+</html>
