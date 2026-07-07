@@ -18,7 +18,7 @@
           },
           colors: {
             cream: { 50: '#FDFAF6', 100: '#F8F2EA', 200: '#F0E6D8' },
-            sage: { 100: '#E4EDE8', 200: '#C8DDD2', 300: '#A8C5B8', 400: '#8BAF9A', 500: '#6E9A7E' },
+            sage: { 50: '#F4F8F5', 100: '#E4EDE8', 200: '#C8DDD2', 300: '#A8C5B8', 400: '#8BAF9A', 500: '#6E9A7E' },
             mist: { 100: '#E8EEF4', 200: '#D4DEE8', 300: '#B8C9D9' },
             lavender: { 100: '#EDE8F4', 200: '#D9CEE8', 300: '#C5B8D9' },
             peach: { 100: '#F5EBE3', 200: '#E8D4C8', 300: '#D9BFB0' },
@@ -60,9 +60,7 @@
     .choice-btn {
       transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
     }
-    .choice-btn:active {
-      transform: scale(0.98);
-    }
+    .choice-btn:active { transform: scale(0.98); }
     .choice-btn:hover {
       transform: translateY(-1px);
       box-shadow: 0 6px 20px rgba(90, 110, 100, 0.12);
@@ -70,8 +68,10 @@
     .breathing-ring {
       background: radial-gradient(circle, rgba(168, 197, 184, 0.25) 0%, transparent 70%);
     }
-    .frankl-message p + p {
-      margin-top: 1.25rem;
+    .frankl-message p + p { margin-top: 1.25rem; }
+    .modal-backdrop {
+      background: rgba(58, 56, 53, 0.25);
+      backdrop-filter: blur(4px);
     }
   </style>
 </head>
@@ -95,11 +95,13 @@
           role="region"
           aria-live="polite"
         >
-          <div id="score-dashboard" class="hidden mb-6"></div>
+          <div id="score-dashboard" class="hidden mb-5"></div>
+          <div id="start-extras" class="hidden mb-6 space-y-4"></div>
           <div id="step-badge" class="inline-block text-xs font-medium tracking-wider text-sage-500 bg-sage-100/80 px-3 py-1 rounded-full mb-5"></div>
           <div id="screen-message" class="font-serif text-base sm:text-lg leading-relaxed text-warm-800 mb-8 whitespace-pre-line"></div>
           <div id="choices-container" class="flex flex-col gap-3"></div>
-          <div id="nav-container" class="mt-8 pt-6 border-t border-cream-200"></div>
+          <div id="nav-container" class="hidden"></div>
+          <div id="start-banner" class="hidden mt-6"></div>
         </article>
       </div>
     </main>
@@ -109,8 +111,35 @@
     </footer>
   </div>
 
+  <div id="history-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-4 modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+    <div class="w-full max-w-md bg-white/95 backdrop-blur-sm rounded-3xl shadow-xl border border-white/80 max-h-[80dvh] flex flex-col animate-fade-in">
+      <div class="flex items-center justify-between px-6 pt-6 pb-4 border-b border-cream-200">
+        <h2 id="history-modal-title" class="font-serif text-lg text-warm-800">成長の記録</h2>
+        <button id="history-close-btn" type="button" class="p-2 rounded-full text-warm-600 hover:bg-cream-100 transition-colors" aria-label="閉じる">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="history-list" class="overflow-y-auto px-6 py-4 flex-1"></div>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'nekkology_mental_muscle_score';
+    const HISTORY_KEY = 'nekkology_growth_log';
+
+    const WISDOM_QUOTES = [
+      '問題の真犯人は常に自分の内側にいる。自分の心に責任を持つことが、すべての始まりです。',
+      '今日のあなたが選んだ前向きな思考が、次の世代への『恩送り』になります。',
+      '刺激と反応の間にある『空間』。そこにこそ、あなたの本当の自由があります。',
+    ];
+
+    const GROWTH_STAGES = [
+      { min: 0, max: 15, emoji: '🌱', label: '小さな芽', desc: '小さな一歩が、根を張り始めています' },
+      { min: 16, max: 40, emoji: '🌿', label: '若葉', desc: '心の筋力がしっかりと育っています' },
+      { min: 41, max: Infinity, emoji: '🌳', label: '大樹', desc: '深く根ざした、揺るがない心の力' },
+    ];
 
     const FRANKL_MESSAGE = [
       '刺激（外部からの出来事）と、反応（あなたの感情や行動）の間には、小さな『空間』があります。',
@@ -127,7 +156,7 @@
         message: '今日、あなたの心の一番重たい部分を占めているものは何ですか？',
         choices: [
           { text: '職場の人間関係や、経営・仕事のプレッシャー', next: 'Q2-A', points: 0 },
-          { text: '家族のこと（子育て、親の介護、夫婦関係）', next: 'Q2-B', points: 0 },
+          { text: '家族のこと（子育て、親の介護、夫婦関係、事業承継など）', next: 'Q2-B', points: 0 },
           { text: '友人や周囲の人々との関わり、または他人の目', next: 'Q2-C', points: 0 },
           { text: 'お金、健康、将来に対する漠然とした不安', next: 'Q2-D', points: 0 },
         ],
@@ -180,30 +209,38 @@
       },
       'Q4': {
         step: 'ステップ 4',
-        message: 'もし今、立ち止まらずに「自動的に」反応するとしたら、どうしてしまいそうですか？',
+        message: '深呼吸をして、6秒だけ数えてみましょう。もし完全に穏やかな状態を『0』、人生最大の感情の乱れ（激怒、恐怖、絶望）を『10』としたら、今の数値はどれくらいですか？',
+        isBreathing: true,
         choices: [
-          { text: '相手を責めたり、イライラした感情をそのまま態度に出してしまう', next: 'Q5', points: 1 },
-          { text: '波風を立てないよう、自分の感情にきつく蓋をして我慢する', next: 'Q5', points: 1 },
-          { text: 'スマホを無目的にながめたり、暴飲暴食して、一時的に感情を麻痺させる', next: 'Q5', points: 1 },
-          { text: '「自分がすべて背負えばいいんだ」と、さらに無理をして世話を焼きすぎる', next: 'Q5', points: 1 },
+          { text: '[レベル 8〜10] 沸点・パニック状態（今すぐ反撃したい、または全てを投げ出して逃げ出したい衝動）', next: 'Q5', points: 1 },
+          { text: '[レベル 4〜7] 葛藤・正当化の連鎖（「自分は悪くない」「どうせ無理だ」と、自分の感情を正当化する理由ばかり考えている）', next: 'Q5', points: 3 },
+          { text: '[レベル 1〜3] 微細なざわつき（イライラやモヤモヤはあるが、まだ自分を客観視できる『空間』がある）', next: 'Q5', points: 5 },
         ],
       },
       'Q5': {
         step: 'ステップ 5',
-        message: '（深呼吸）…ざわつく心の奥底には、傷ついている小さな自分がいます。その子は本当は、どうなることを一番望んでいますか？',
-        isBreathing: true,
+        message: 'もし今、自分の感情を客観視せずに「自動的に」反応してしまうとしたら、どうなりそうですか？',
         choices: [
-          { text: '本当は、相手と信頼し合い、分かり合って安心したい', next: 'Q6', points: 3 },
-          { text: '本当は、自分の頑張りを認めてもらい、誰かの役に立ちたい', next: 'Q6', points: 3 },
-          { text: '本当は、コントロールできないものを手放し、ただ心穏やかに過ごしたい', next: 'Q6', points: 3 },
+          { text: '相手を責めたり、イライラした感情をそのまま態度に出してしまう', next: 'Q6', points: 1 },
+          { text: '波風を立てないよう、自分の感情にきつく蓋をして我慢する', next: 'Q6', points: 1 },
+          { text: 'スマホを無目的にながめたり、暴飲暴食して、一時的に感情を麻痺させる', next: 'Q6', points: 1 },
+          { text: '「自分がすべて背負えばいいんだ」と、さらに無理をして世話を焼きすぎる', next: 'Q6', points: 1 },
         ],
       },
       'Q6': {
         step: 'ステップ 6',
-        message: '今、その『空間』の中で、あなたが意図的に選び取れる『前向きな思考』はどれですか？',
+        message: 'その渦巻く感情（怒り、不安、悲しみ）が持つエネルギーは、今、どちらに向かおうとしていますか？',
+        choices: [
+          { text: '「自分のプライドを守り、ただ自分がスッキリするため（自己防衛・八つ当たり）」に向かおうとしている', next: 'Q7', points: 1 },
+          { text: '「この苦しさをバネにして状況を良くするため、あるいは大切な人を守るため（建設的な力）」に変換しようとしている', next: 'Q7', points: 5 },
+        ],
+      },
+      'Q7': {
+        step: 'ステップ 7',
+        message: '最後に、思考を選ぶ『空間』の中で、あなたが今、意図的に選び取れる『前向きな思考』はどれですか？',
         choices: [
           { text: '「過去や他人は変えられない。でも、自分の『受け止め方』は今この瞬間に変えられる」', next: 'Result', points: 5 },
-          { text: '「この苦しい出来事は、私の器を広げ、魂を成長させるための『心の筋トレ』である」', next: 'Result', points: 5 },
+          { text: '「この強い感情は、私の器を広げ、魂を成長させるための『心の燃料（モチベーション）』だ」', next: 'Result', points: 5 },
           { text: '「今は完璧でなくてもいい。焦らず、目の前の自分がコントロールできる小さな一歩に集中しよう」', next: 'Result', points: 5 },
         ],
       },
@@ -226,15 +263,21 @@
     let currentScreenId = START_SCREEN;
     let history = [];
     let sessionPoints = 0;
+    let sessionTrigger = null;
     let resultTotalScore = 0;
     let isTransitioning = false;
 
     const screenCard = document.getElementById('screen-card');
     const scoreDashboard = document.getElementById('score-dashboard');
+    const startExtras = document.getElementById('start-extras');
+    const startBanner = document.getElementById('start-banner');
     const stepBadge = document.getElementById('step-badge');
     const screenMessage = document.getElementById('screen-message');
     const choicesContainer = document.getElementById('choices-container');
     const navContainer = document.getElementById('nav-container');
+    const historyModal = document.getElementById('history-modal');
+    const historyList = document.getElementById('history-list');
+    const historyCloseBtn = document.getElementById('history-close-btn');
 
     function getTotalScore() {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -246,19 +289,132 @@
       localStorage.setItem(STORAGE_KEY, String(Math.max(0, value)));
     }
 
+    function getGrowthStage(score) {
+      return GROWTH_STAGES.find((stage) => score >= stage.min && score <= stage.max) || GROWTH_STAGES[0];
+    }
+
+    function getDailyQuote() {
+      const today = new Date().toDateString();
+      const index = [...today].reduce((acc, char) => acc + char.charCodeAt(0), 0) % WISDOM_QUOTES.length;
+      return WISDOM_QUOTES[index];
+    }
+
+    function getHistoryLog() {
+      try {
+        const stored = localStorage.getItem(HISTORY_KEY);
+        const parsed = JSON.parse(stored);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveSessionToHistory() {
+      const log = getHistoryLog();
+      log.unshift({
+        date: new Date().toISOString(),
+        trigger: sessionTrigger || '（記録なし）',
+        points: sessionPoints,
+      });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(log.slice(0, 50)));
+    }
+
+    function formatHistoryDate(isoString) {
+      return new Date(isoString).toLocaleString('ja-JP', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function openHistoryModal() {
+      const log = getHistoryLog();
+      if (log.length === 0) {
+        historyList.innerHTML = `
+          <div class="text-center py-10">
+            <p class="text-3xl mb-3" aria-hidden="true">🌱</p>
+            <p class="text-sm text-warm-600 leading-relaxed">まだ記録がありません。<br>最初のナビゲーションを完了すると、ここに成長の足跡が残ります。</p>
+          </div>
+        `;
+      } else {
+        historyList.innerHTML = log.map((entry) => `
+          <div class="rounded-2xl bg-cream-50 border border-cream-200 px-4 py-4 mb-3 last:mb-0">
+            <p class="text-xs text-sage-500 mb-2">${escapeHtml(formatHistoryDate(entry.date))}</p>
+            <p class="text-sm text-warm-800 leading-relaxed mb-2">${escapeHtml(entry.trigger)}</p>
+            <p class="text-xs font-medium text-sage-500">+${entry.points} ポイント</p>
+          </div>
+        `).join('');
+      }
+      historyModal.classList.remove('hidden');
+      historyModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeHistoryModal() {
+      historyModal.classList.add('hidden');
+      historyModal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
     function renderScoreDashboard() {
+      const score = getTotalScore();
+      const stage = getGrowthStage(score);
       scoreDashboard.innerHTML = `
-        <div class="rounded-2xl bg-gradient-to-br from-sage-50 to-lavender-50 border border-sage-200/60 px-5 py-4 animate-score-pop">
-          <p class="text-xs font-medium tracking-wide text-sage-500 mb-1">累計 心の筋力スコア</p>
-          <p class="font-serif text-3xl font-medium text-warm-800 tabular-nums">${getTotalScore()}<span class="text-base font-sans font-normal text-warm-600 ml-1">ポイント</span></p>
+        <div class="rounded-2xl bg-gradient-to-br from-sage-50 to-lavender-50 border border-sage-200/60 px-5 py-5 animate-score-pop">
+          <div class="flex items-center gap-4">
+            <div class="flex-shrink-0 w-16 h-16 rounded-full bg-white/70 border border-sage-200/50 flex items-center justify-center text-4xl animate-gentle-float" aria-hidden="true">${stage.emoji}</div>
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-medium tracking-wide text-sage-500 mb-0.5">累計 心の筋力スコア</p>
+              <p class="font-serif text-3xl font-medium text-warm-800 tabular-nums">${score}<span class="text-base font-sans font-normal text-warm-600 ml-1">pt</span></p>
+              <p class="text-xs text-warm-600 mt-1">${stage.label} — ${stage.desc}</p>
+            </div>
+          </div>
         </div>
       `;
       scoreDashboard.classList.remove('hidden');
     }
 
-    function hideScoreDashboard() {
+    function renderStartExtras() {
+      startExtras.innerHTML = `
+        <blockquote class="rounded-2xl bg-white/60 border border-lavender-200/50 px-5 py-4">
+          <p class="text-xs font-medium text-lavender-300 mb-2">日替わり名言</p>
+          <p class="font-serif text-sm text-warm-700 leading-relaxed">「${escapeHtml(getDailyQuote())}」</p>
+        </blockquote>
+        <button id="history-open-btn" type="button" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-medium text-warm-700 bg-cream-100/80 hover:bg-cream-200/80 border border-cream-200 transition-colors">
+          <svg class="w-4 h-4 text-sage-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          成長の記録を見る
+        </button>
+      `;
+      startExtras.classList.remove('hidden');
+      document.getElementById('history-open-btn').addEventListener('click', openHistoryModal);
+    }
+
+    function renderStartBanner() {
+      startBanner.innerHTML = `
+        <div class="rounded-2xl bg-mist-100/80 border border-mist-200/60 px-4 py-3.5">
+          <p class="text-xs text-warm-600 leading-relaxed">💡 このページをスマホの「ホーム画面に追加」すると、心がざわついた時にすぐ開けるお守りになります。</p>
+        </div>
+      `;
+      startBanner.classList.remove('hidden');
+    }
+
+    function hideStartScreenElements() {
       scoreDashboard.classList.add('hidden');
       scoreDashboard.innerHTML = '';
+      startExtras.classList.add('hidden');
+      startExtras.innerHTML = '';
+      startBanner.classList.add('hidden');
+      startBanner.innerHTML = '';
     }
 
     function renderScreen(screenId, animate = true) {
@@ -270,8 +426,10 @@
 
         if (screenId === START_SCREEN) {
           renderScoreDashboard();
+          renderStartExtras();
+          renderStartBanner();
         } else {
-          hideScoreDashboard();
+          hideStartScreenElements();
         }
 
         stepBadge.textContent = screen.step;
@@ -295,7 +453,7 @@
               </div>
             </div>
             <div class="frankl-message font-serif text-sm sm:text-base text-warm-700 leading-loose sm:leading-loose">
-              ${FRANKL_MESSAGE.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')}
+              ${FRANKL_MESSAGE.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
             </div>
           `;
         } else if (screen.isBreathing) {
@@ -315,12 +473,13 @@
           btn.type = 'button';
           btn.className = `choice-btn w-full text-left px-5 py-4 rounded-2xl border font-normal text-sm sm:text-base leading-relaxed ${CHOICE_COLORS[index % CHOICE_COLORS.length]}`;
           btn.textContent = choice.text;
-          btn.addEventListener('click', () => navigateTo(choice.next, choice.points));
+          btn.addEventListener('click', () => navigateTo(choice.next, choice.points, choice.text));
           choicesContainer.appendChild(btn);
         });
 
         navContainer.innerHTML = '';
         if (screen.isResult) {
+          navContainer.className = 'mt-8 pt-6 border-t border-cream-200';
           const restartBtn = document.createElement('button');
           restartBtn.type = 'button';
           restartBtn.className = 'w-full py-3.5 rounded-2xl text-sm font-medium text-sage-600 bg-sage-50 hover:bg-sage-100 border border-sage-200/60 transition-colors';
@@ -328,6 +487,7 @@
           restartBtn.addEventListener('click', startOver);
           navContainer.appendChild(restartBtn);
         } else if (history.length > 0) {
+          navContainer.className = 'mt-8 pt-6 border-t border-cream-200';
           const backBtn = document.createElement('button');
           backBtn.type = 'button';
           backBtn.className = 'inline-flex items-center gap-1.5 text-sm text-warm-600 hover:text-sage-500 transition-colors py-2';
@@ -339,6 +499,8 @@
           `;
           backBtn.addEventListener('click', goBack);
           navContainer.appendChild(backBtn);
+        } else {
+          navContainer.className = 'hidden';
         }
 
         if (animate) {
@@ -356,9 +518,13 @@
       }
     }
 
-    function navigateTo(nextId, points = 0) {
+    function navigateTo(nextId, points = 0, choiceText = '') {
       if (isTransitioning || !SCREENS[nextId]) return;
       isTransitioning = true;
+
+      if (currentScreenId === START_SCREEN) {
+        sessionTrigger = choiceText;
+      }
 
       sessionPoints += points;
       history.push({ screenId: currentScreenId, points });
@@ -367,6 +533,7 @@
         const newTotal = getTotalScore() + sessionPoints;
         setTotalScore(newTotal);
         resultTotalScore = newTotal;
+        saveSessionToHistory();
       }
 
       renderScreen(nextId);
@@ -379,8 +546,10 @@
 
       const last = history.pop();
       sessionPoints -= last.points;
+      if (last.screenId === START_SCREEN) {
+        sessionTrigger = null;
+      }
       renderScreen(last.screenId);
-
       setTimeout(() => { isTransitioning = false; }, 600);
     }
 
@@ -390,17 +559,21 @@
 
       history = [];
       sessionPoints = 0;
+      sessionTrigger = null;
       resultTotalScore = 0;
       renderScreen(START_SCREEN);
-
       setTimeout(() => { isTransitioning = false; }, 600);
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
+    historyCloseBtn.addEventListener('click', closeHistoryModal);
+    historyModal.addEventListener('click', (event) => {
+      if (event.target === historyModal) closeHistoryModal();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !historyModal.classList.contains('hidden')) {
+        closeHistoryModal();
+      }
+    });
 
     renderScreen(START_SCREEN, false);
   </script>
